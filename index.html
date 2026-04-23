@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Character Lifecycle · Frameo</title>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  :root {
+    --bg:        oklch(0.14 0.015 275);
+    --panel:     oklch(0.17 0.015 275);
+    --border:    oklch(0.28 0.02 275);
+    --text:      oklch(0.92 0.01 275);
+    --muted:     oklch(0.62 0.01 275);
+    --dim:       oklch(0.48 0.01 275);
+    --accent:    oklch(0.76 0.12 290);
+    --gold:      oklch(0.78 0.14 82);
+    --code-bg:   oklch(0.20 0.02 275);
+    --err:       oklch(0.72 0.18 30);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+  body {
+    font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif;
+    font-size: 15px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Password gate */
+  .gate {
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: var(--bg);
+    z-index: 10;
+  }
+  .gate-card {
+    width: 360px;
+    max-width: calc(100vw - 40px);
+    padding: 28px 28px 24px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .gate-card .tag {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+  .gate-card h1 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0;
+    line-height: 1.3;
+    color: var(--text);
+  }
+  .gate-card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .gate-card input {
+    font: inherit;
+    font-size: 14px;
+    padding: 10px 12px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+    transition: border-color 160ms ease-out;
+  }
+  .gate-card input:focus { border-color: var(--accent); }
+  .gate-card button {
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 9px 14px;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: filter 160ms ease-out, transform 160ms ease-out;
+  }
+  .gate-card button:hover { filter: brightness(1.1); }
+  .gate-card button:active { transform: scale(0.98); }
+  .gate-card .err {
+    font-size: 12px;
+    color: var(--err);
+    min-height: 16px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    letter-spacing: 0.04em;
+  }
+
+  /* Doc view */
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 56px 32px 120px;
+    display: none;
+  }
+  .wrap.visible { display: block; }
+  h1, h2, h3, h4 {
+    color: var(--text);
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin: 2.2em 0 0.6em;
+  }
+  h1 {
+    font-size: 30px;
+    font-weight: 600;
+    margin-top: 0;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 22px;
+    font-weight: 600;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--gold);
+  }
+  p, ul, ol, blockquote { margin: 0 0 1em; }
+  ul, ol { padding-left: 1.3em; }
+  li { margin: 0.3em 0; }
+  li > p { margin: 0.3em 0; }
+  strong { color: var(--text); font-weight: 600; }
+  em { color: var(--muted); font-style: italic; }
+  blockquote {
+    margin: 1em 0;
+    padding: 14px 20px;
+    border-left: 2px solid var(--gold);
+    background: var(--panel);
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 500;
+    border-radius: 0 6px 6px 0;
+  }
+  blockquote > p { margin: 0; }
+  code {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 0.88em;
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--code-bg);
+    color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  pre code { border: none; padding: 0; background: transparent; color: var(--text); }
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.4em 0;
+  }
+  a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--accent);
+  }
+  a:hover { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .frontmatter {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 32px;
+    background: var(--panel);
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 11.5px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    line-height: 1.7;
+  }
+  .frontmatter .k { color: var(--gold); margin-right: 8px; }
+
+  .status {
+    position: fixed;
+    top: 18px;
+    right: 22px;
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    padding: 6px 10px;
+    border-radius: 999px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    opacity: 0.85;
+  }
+  .status.shown { display: inline-flex; }
+  .status .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--muted);
+    transition: background 220ms ease-out;
+  }
+  .status.live .dot { background: oklch(0.78 0.16 158); animation: pulse 1.8s ease-in-out infinite; }
+  .status.stale .dot { background: oklch(0.72 0.18 30); }
+  @keyframes pulse {
+    0%, 100% { opacity: 0.45; }
+    50% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="gate" id="gate">
+    <div class="gate-card">
+      <span class="tag">Frameo · Internal</span>
+      <h1>Character Lifecycle</h1>
+      <p>Password-protected preview. Ask Zeenal / the team for the passphrase.</p>
+      <input
+        type="password"
+        id="pw"
+        placeholder="passphrase"
+        autocomplete="off"
+        autofocus
+      />
+      <button id="go">Unlock</button>
+      <div class="err" id="err"></div>
+    </div>
+  </div>
+
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
+  <article class="wrap" id="doc"></article>
+
+<script>
+  // SHA-256 of the current password. To change: run
+  //   echo -n "newpassword" | shasum -a 256
+  // and replace the hex string below.
+  const PW_HASH = "b0dd29941fd4806ffac2ce355a5b4f581316f7b5eab0c6b4353ca1c84a7886a6";
+  const MD_URL = "project_character_lifecycle.md";
+  const POLL_MS = 2500;
+
+  const gateEl = document.getElementById("gate");
+  const pwEl = document.getElementById("pw");
+  const goEl = document.getElementById("go");
+  const errEl = document.getElementById("err");
+  const docEl = document.getElementById("doc");
+  const statusEl = document.getElementById("status");
+  const statusText = document.getElementById("statusText");
+
+  marked.setOptions({ gfm: true, breaks: false, headerIds: true, mangle: false });
+
+  async function sha256(s) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function attempt() {
+    errEl.textContent = "";
+    const val = pwEl.value || "";
+    if (!val) { errEl.textContent = "enter a passphrase"; return; }
+    const h = await sha256(val);
+    if (h !== PW_HASH) {
+      errEl.textContent = "nope. try again.";
+      pwEl.select();
+      return;
+    }
+    try { sessionStorage.setItem("fm_lc_ok", "1"); } catch (_) {}
+    unlock();
+  }
+
+  function unlock() {
+    gateEl.style.display = "none";
+    docEl.classList.add("visible");
+    statusEl.classList.add("shown");
+    poll();
+  }
+
+  goEl.addEventListener("click", attempt);
+  pwEl.addEventListener("keydown", (e) => { if (e.key === "Enter") attempt(); });
+
+  // Remember unlock within the tab so refreshes don't re-prompt.
+  try {
+    if (sessionStorage.getItem("fm_lc_ok") === "1") unlock();
+  } catch (_) {}
+
+  // Live markdown loading
+  let lastText = null;
+
+  function renderFrontmatter(fm) {
+    const lines = fm.trim().split("\n").filter(Boolean);
+    const rows = lines.map((line) => {
+      const i = line.indexOf(":");
+      if (i === -1) return "";
+      const k = line.slice(0, i).trim();
+      const v = line.slice(i + 1).trim();
+      return '<div><span class="k">' + escapeHtml(k) + '</span>' + escapeHtml(v) + '</div>';
+    });
+    return '<div class="frontmatter">' + rows.join("") + "</div>";
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function render(text) {
+    let fm = "";
+    let body = text;
+    const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
+    if (m) {
+      fm = m[1];
+      body = text.slice(m[0].length);
+    }
+    const html = (fm ? renderFrontmatter(fm) : "") + marked.parse(body);
+    docEl.innerHTML = html;
+  }
+
+  function setStatus(kind, label) {
+    statusEl.className = "status shown " + kind;
+    statusText.textContent = label;
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(MD_URL + "?t=" + Date.now(), { cache: "no-store" });
+      if (!res.ok) throw new Error("http " + res.status);
+      const text = await res.text();
+      if (text !== lastText) {
+        lastText = text;
+        render(text);
+        setStatus("live", "live · updated " + new Date().toLocaleTimeString());
+      } else {
+        setStatus("live", "live · " + new Date().toLocaleTimeString());
+      }
+    } catch (err) {
+      setStatus("stale", "reconnecting…");
+    } finally {
+      setTimeout(poll, POLL_MS);
+    }
+  }
+</script>
+</body>
+</html>

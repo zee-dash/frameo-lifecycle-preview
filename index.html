@@ -3,359 +3,691 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Character Lifecycle · Frameo</title>
+<title>Zee · Ops Hub</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <style>
   :root {
     --bg:        oklch(0.14 0.015 275);
     --panel:     oklch(0.17 0.015 275);
+    --panel-hi:  oklch(0.20 0.02 275);
     --border:    oklch(0.28 0.02 275);
     --text:      oklch(0.92 0.01 275);
     --muted:     oklch(0.62 0.01 275);
     --dim:       oklch(0.48 0.01 275);
     --accent:    oklch(0.76 0.12 290);
     --gold:      oklch(0.78 0.14 82);
-    --code-bg:   oklch(0.20 0.02 275);
+    --green:     oklch(0.78 0.16 158);
+    --amber:     oklch(0.78 0.16 70);
     --err:       oklch(0.72 0.18 30);
+    --code-bg:   oklch(0.20 0.02 275);
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
   body {
     font-family: "Inter", ui-sans-serif, system-ui, -apple-system, "Helvetica Neue", sans-serif;
     font-size: 15px;
-    line-height: 1.62;
+    line-height: 1.6;
     -webkit-font-smoothing: antialiased;
   }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; cursor: pointer; }
 
-  /* Password gate */
+  /* ─────────── Password gate ─────────── */
   .gate {
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: var(--bg);
-    z-index: 10;
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: var(--bg); z-index: 100;
   }
   .gate-card {
-    width: 360px;
-    max-width: calc(100vw - 40px);
+    width: 360px; max-width: calc(100vw - 40px);
     padding: 28px 28px 24px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; display: flex; flex-direction: column; gap: 14px;
   }
   .gate-card .tag {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    font-size: 10px;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: var(--gold);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 10px; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--gold);
   }
-  .gate-card h1 {
-    font-size: 18px;
-    font-weight: 600;
-    margin: 0;
-    line-height: 1.3;
-    color: var(--text);
-  }
-  .gate-card p {
-    margin: 0;
-    font-size: 13px;
-    line-height: 1.55;
-    color: var(--muted);
-  }
+  .gate-card h1 { font-size: 18px; font-weight: 600; margin: 0; line-height: 1.3; }
+  .gate-card p { margin: 0; font-size: 13px; color: var(--muted); }
   .gate-card input {
-    font: inherit;
-    font-size: 14px;
-    padding: 10px 12px;
-    background: var(--bg);
-    color: var(--text);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    outline: none;
+    font-size: 14px; padding: 10px 12px;
+    background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; outline: none;
     transition: border-color 160ms ease-out;
   }
   .gate-card input:focus { border-color: var(--accent); }
   .gate-card button {
-    font: inherit;
-    font-size: 13px;
-    font-weight: 500;
-    padding: 9px 14px;
-    background: var(--accent);
-    color: var(--bg);
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
+    font-size: 13px; font-weight: 500; padding: 9px 14px;
+    background: var(--accent); color: var(--bg);
+    border: none; border-radius: 8px;
     transition: filter 160ms ease-out, transform 160ms ease-out;
   }
   .gate-card button:hover { filter: brightness(1.1); }
   .gate-card button:active { transform: scale(0.98); }
   .gate-card .err {
-    font-size: 12px;
-    color: var(--err);
-    min-height: 16px;
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    letter-spacing: 0.04em;
+    font-size: 12px; color: var(--err); min-height: 16px;
+    font-family: "JetBrains Mono", monospace; letter-spacing: 0.04em;
   }
 
-  /* Doc view */
-  .wrap {
-    max-width: 780px;
-    margin: 0 auto;
-    padding: 56px 32px 120px;
-    display: none;
-  }
-  .wrap.visible { display: block; }
-  h1, h2, h3, h4 {
-    color: var(--text);
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-    margin: 2.2em 0 0.6em;
-  }
-  h1 {
-    font-size: 30px;
-    font-weight: 600;
-    margin-top: 0;
-    padding-bottom: 18px;
+  /* ─────────── Chrome ─────────── */
+  .app { display: none; min-height: 100vh; flex-direction: column; }
+  .app.visible { display: flex; }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in oklch, transparent 12%, var(--bg));
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex; align-items: center; gap: 20px;
   }
-  h2 {
-    font-size: 22px;
-    font-weight: 600;
-    padding-top: 12px;
-    border-top: 1px solid var(--border);
-  }
-  h3 {
-    font-size: 17px;
-    font-weight: 600;
-    color: var(--gold);
-  }
-  p, ul, ol, blockquote { margin: 0 0 1em; }
-  ul, ol { padding-left: 1.3em; }
-  li { margin: 0.3em 0; }
-  li > p { margin: 0.3em 0; }
-  strong { color: var(--text); font-weight: 600; }
-  em { color: var(--muted); font-style: italic; }
-  blockquote {
-    margin: 1em 0;
-    padding: 14px 20px;
-    border-left: 2px solid var(--gold);
-    background: var(--panel);
-    color: var(--text);
-    font-size: 17px;
-    font-weight: 500;
-    border-radius: 0 6px 6px 0;
-  }
-  blockquote > p { margin: 0; }
-  code {
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    font-size: 0.88em;
-    padding: 2px 5px;
-    border-radius: 4px;
-    background: var(--code-bg);
-    color: var(--accent);
-    border: 1px solid var(--border);
-  }
-  pre {
-    background: var(--code-bg);
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 14px 16px;
-    overflow-x: auto;
-    font-size: 13px;
-    line-height: 1.55;
-  }
-  pre code { border: none; padding: 0; background: transparent; color: var(--text); }
-  hr {
-    border: none;
-    border-top: 1px solid var(--border);
-    margin: 2.4em 0;
-  }
-  a {
-    color: var(--accent);
-    text-decoration: none;
-    border-bottom: 1px dotted var(--accent);
-  }
-  a:hover { color: var(--gold); border-bottom-color: var(--gold); }
-
-  .frontmatter {
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 12px 16px;
-    margin-bottom: 32px;
-    background: var(--panel);
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    font-size: 11.5px;
+  .crumb {
+    display: flex; align-items: center; gap: 10px; flex: 1;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
     color: var(--muted);
-    letter-spacing: 0.04em;
-    line-height: 1.7;
   }
-  .frontmatter .k { color: var(--gold); margin-right: 8px; }
+  .crumb a { color: var(--muted); cursor: pointer; }
+  .crumb a:hover { color: var(--text); }
+  .crumb .sep { color: var(--dim); }
+  .crumb .current { color: var(--text); }
 
   .status {
-    position: fixed;
-    top: 18px;
-    right: 22px;
-    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.16em;
     color: var(--muted);
-    background: var(--panel);
-    border: 1px solid var(--border);
-    padding: 6px 10px;
-    border-radius: 999px;
-    display: none;
-    align-items: center;
-    gap: 8px;
-    opacity: 0.85;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 999px;
+    display: inline-flex; align-items: center; gap: 8px;
   }
-  .status.shown { display: inline-flex; }
   .status .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--muted);
-    transition: background 220ms ease-out;
+    width: 6px; height: 6px; border-radius: 999px;
+    background: var(--muted); transition: background 220ms ease-out;
   }
-  .status.live .dot { background: oklch(0.78 0.16 158); animation: pulse 1.8s ease-in-out infinite; }
-  .status.stale .dot { background: oklch(0.72 0.18 30); }
-  @keyframes pulse {
-    0%, 100% { opacity: 0.45; }
-    50% { opacity: 1; }
+  .status.live .dot { background: var(--green); animation: pulse 1.8s ease-in-out infinite; }
+  .status.stale .dot { background: var(--err); }
+  @keyframes pulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+
+  .main { flex: 1; padding: 40px 28px 80px; }
+
+  /* ─────────── Portal home ─────────── */
+  .portal {
+    max-width: 1080px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 48px;
+  }
+  .portal-hero {
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 32px 0 18px;
+  }
+  .portal-hero .tag {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .portal-hero h1 {
+    margin: 0; font-size: 34px; font-weight: 600;
+    letter-spacing: -0.015em; line-height: 1.15;
+  }
+  .portal-hero p {
+    margin: 4px 0 0; font-size: 15px; color: var(--muted); max-width: 620px;
+  }
+
+  .section-title {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--muted);
+    margin: 0 0 16px;
+  }
+
+  .projects-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+  .project-card {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 22px 22px 20px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px;
+    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 220ms ease-out, background 220ms ease-out;
+    cursor: pointer;
+  }
+  .project-card:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklch, transparent 40%, var(--accent));
+    background: var(--panel-hi);
+  }
+  .project-card .head {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .project-card h3 {
+    margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.005em;
+  }
+  .pill {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+    padding: 3px 7px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted);
+  }
+  .pill.wip { color: var(--amber); border-color: color-mix(in oklch, transparent 68%, var(--amber)); }
+  .pill.p0 { color: var(--gold); border-color: color-mix(in oklch, transparent 68%, var(--gold)); }
+  .pill.done { color: var(--green); border-color: color-mix(in oklch, transparent 68%, var(--green)); }
+  .project-card .lead {
+    margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.55;
+  }
+  .project-card .foot {
+    display: flex; align-items: center; gap: 12px; margin-top: 6px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  /* ─────────── Kanban ─────────── */
+  .kanban {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+  }
+  .kanban-col {
+    display: flex; flex-direction: column; gap: 10px;
+    padding: 16px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 12px;
+    min-height: 200px;
+  }
+  .kanban-col .col-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+  }
+  .kanban-col .col-title {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .kanban-col.next .col-title { color: var(--accent); }
+  .kanban-col.done .col-title { color: var(--green); }
+  .kanban-col .count {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px; color: var(--dim); letter-spacing: 0.1em;
+  }
+  .task {
+    padding: 12px 14px;
+    background: var(--panel-hi); border: 1px solid var(--border);
+    border-radius: 10px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .task h4 {
+    margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.35;
+  }
+  .task .meta {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9.5px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--dim);
+  }
+  .task .meta .proj { color: var(--gold); }
+  .task .body { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+  .task .body p { margin: 0; }
+
+  /* ─────────── Project detail ─────────── */
+  .proj-view {
+    max-width: 860px; margin: 0 auto;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+  .proj-view .hero {
+    padding-top: 8px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .proj-view .hero .tag {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .proj-view .hero h1 {
+    margin: 0; font-size: 32px; font-weight: 600;
+    letter-spacing: -0.015em; line-height: 1.15;
+  }
+  .proj-view .hero p {
+    margin: 4px 0 0; font-size: 14px; color: var(--muted); max-width: 620px;
+  }
+
+  .tabs {
+    display: flex; gap: 4px; flex-wrap: wrap;
+    padding: 5px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 10px;
+    align-self: flex-start;
+  }
+  .tabs button {
+    padding: 7px 13px;
+    font-size: 12px; font-weight: 500; letter-spacing: 0.02em;
+    background: transparent; color: var(--muted);
+    border: none; border-radius: 7px;
+    transition: background 180ms ease-out, color 180ms ease-out;
+  }
+  .tabs button:hover { color: var(--text); background: var(--panel-hi); }
+  .tabs button.active { background: var(--panel-hi); color: var(--text); }
+
+  /* ─────────── Markdown body ─────────── */
+  .md-body h1, .md-body h2, .md-body h3, .md-body h4 {
+    color: var(--text); line-height: 1.25;
+    letter-spacing: -0.01em; margin: 2.2em 0 0.6em;
+  }
+  .md-body h1 {
+    font-size: 28px; font-weight: 600; margin-top: 0.4em;
+    padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .md-body h2 {
+    font-size: 20px; font-weight: 600; padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+  .md-body h3 {
+    font-size: 16px; font-weight: 600; color: var(--gold);
+  }
+  .md-body p, .md-body ul, .md-body ol, .md-body blockquote {
+    margin: 0 0 1em;
+  }
+  .md-body ul, .md-body ol { padding-left: 1.3em; }
+  .md-body li { margin: 0.3em 0; }
+  .md-body strong { color: var(--text); font-weight: 600; }
+  .md-body em { color: var(--muted); font-style: italic; }
+  .md-body blockquote {
+    margin: 1em 0; padding: 14px 20px;
+    border-left: 2px solid var(--gold);
+    background: var(--panel); color: var(--text);
+    font-size: 16px; font-weight: 500;
+    border-radius: 0 6px 6px 0;
+  }
+  .md-body blockquote > p { margin: 0; }
+  .md-body code {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 0.88em; padding: 2px 5px; border-radius: 4px;
+    background: var(--code-bg); color: var(--accent);
+    border: 1px solid var(--border);
+  }
+  .md-body pre {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 14px 16px; overflow-x: auto;
+    font-size: 13px; line-height: 1.55;
+  }
+  .md-body pre code { border: none; padding: 0; background: transparent; color: var(--text); }
+  .md-body hr {
+    border: none; border-top: 1px solid var(--border); margin: 2.4em 0;
+  }
+  .md-body a {
+    color: var(--accent); border-bottom: 1px dotted var(--accent);
+  }
+  .md-body a:hover { color: var(--gold); border-bottom-color: var(--gold); }
+
+  .frontmatter {
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 14px; margin-bottom: 24px;
+    background: var(--panel);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 0.04em; line-height: 1.7;
+    display: grid; grid-template-columns: auto 1fr; gap: 2px 12px;
+  }
+  .frontmatter .k { color: var(--gold); }
+
+  .loading {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px; color: var(--dim); letter-spacing: 0.14em;
+    text-transform: uppercase; padding: 40px 0;
+  }
+
+  @media (max-width: 760px) {
+    .kanban { grid-template-columns: 1fr; }
+    .topbar, .main { padding-left: 18px; padding-right: 18px; }
+    .main { padding-top: 24px; }
   }
 </style>
 </head>
 <body>
 
+  <!-- Password gate -->
   <div class="gate" id="gate">
     <div class="gate-card">
-      <span class="tag">Frameo · Internal</span>
-      <h1>Character Lifecycle</h1>
-      <p>Password-protected preview. Ask Zeenal / the team for the passphrase.</p>
-      <input
-        type="password"
-        id="pw"
-        placeholder="passphrase"
-        autocomplete="off"
-        autofocus
-      />
+      <span class="tag">Zee · Ops Hub</span>
+      <h1>Password-protected preview</h1>
+      <p>Live working docs, problem definitions, JTBDs, and current status. Ask Zeenal for the passphrase.</p>
+      <input type="password" id="pw" placeholder="passphrase" autocomplete="off" autofocus />
       <button id="go">Unlock</button>
       <div class="err" id="err"></div>
     </div>
   </div>
 
-  <div class="status" id="status"><span class="dot"></span><span id="statusText">connecting…</span></div>
-  <article class="wrap" id="doc"></article>
+  <!-- App -->
+  <div class="app" id="app">
+    <header class="topbar">
+      <nav class="crumb" id="crumb"></nav>
+      <div class="status" id="status"><span class="dot"></span><span id="statusText">live</span></div>
+    </header>
+    <main class="main" id="main"></main>
+  </div>
 
 <script>
-  // SHA-256 of the current password. To change: run
-  //   echo -n "newpassword" | shasum -a 256
-  // and replace the hex string below.
-  const PW_HASH = "7e5d4325a44714fc86a9b6989e41e966a7297bfe7e913c15fb9ab19588e33d61";
-  const MD_URL = "project_character_lifecycle.md";
+  // ────────────────────────────────────────────────
+  // Config
+  // ────────────────────────────────────────────────
+  const PW_HASH = "7e5d4325a44714fc86a9b6989e41e966a7297bfe7e913c15fb9ab19588e33d61"; // 'sage'
   const POLL_MS = 2500;
 
+  const PROJECTS = [
+    {
+      id: "asset-library",
+      name: "Asset Library",
+      pills: ["WIP", "P0"],
+      lead: "Where locked identities live. Characters, locations, props, voice DNA. Five-beat lifecycle: Create → Save → Grow → Use → Reuse.",
+      sections: [
+        { id: "overview",  label: "Overview",  file: "projects/asset-library/overview.md"  },
+        { id: "lifecycle", label: "Lifecycle", file: "projects/asset-library/lifecycle.md" },
+      ],
+    },
+    {
+      id: "canvas",
+      name: "Canvas",
+      pills: ["WIP"],
+      lead: "The creative surface. Where characters are generated, scenes are staged, and shots are composed.",
+      sections: [
+        { id: "overview", label: "Overview", file: "projects/canvas/overview.md" },
+      ],
+    },
+  ];
+
+  const PM_COLS = [
+    { id: "now",  label: "Now",  file: "pm/now.md"  },
+    { id: "next", label: "Next", file: "pm/next.md" },
+    { id: "done", label: "Done", file: "pm/done.md" },
+  ];
+
+  // ────────────────────────────────────────────────
+  // Password gate
+  // ────────────────────────────────────────────────
   const gateEl = document.getElementById("gate");
   const pwEl = document.getElementById("pw");
   const goEl = document.getElementById("go");
   const errEl = document.getElementById("err");
-  const docEl = document.getElementById("doc");
-  const statusEl = document.getElementById("status");
-  const statusText = document.getElementById("statusText");
-
-  marked.setOptions({ gfm: true, breaks: false, headerIds: true, mangle: false });
+  const appEl = document.getElementById("app");
 
   async function sha256(s) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
     return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
-
   async function attempt() {
     errEl.textContent = "";
     const val = pwEl.value || "";
     if (!val) { errEl.textContent = "enter a passphrase"; return; }
     const h = await sha256(val);
-    if (h !== PW_HASH) {
-      errEl.textContent = "nope. try again.";
-      pwEl.select();
-      return;
-    }
-    try { sessionStorage.setItem("fm_lc_ok", "1"); } catch (_) {}
+    if (h !== PW_HASH) { errEl.textContent = "nope. try again."; pwEl.select(); return; }
+    try { sessionStorage.setItem("zh_ok", "1"); } catch (_) {}
     unlock();
   }
-
   function unlock() {
     gateEl.style.display = "none";
-    docEl.classList.add("visible");
-    statusEl.classList.add("shown");
-    poll();
+    appEl.classList.add("visible");
+    startRouter();
   }
-
   goEl.addEventListener("click", attempt);
   pwEl.addEventListener("keydown", (e) => { if (e.key === "Enter") attempt(); });
+  try { if (sessionStorage.getItem("zh_ok") === "1") unlock(); } catch (_) {}
 
-  // Remember unlock within the tab so refreshes don't re-prompt.
-  try {
-    if (sessionStorage.getItem("fm_lc_ok") === "1") unlock();
-  } catch (_) {}
-
-  // Live markdown loading
-  let lastText = null;
-
-  function renderFrontmatter(fm) {
-    const lines = fm.trim().split("\n").filter(Boolean);
-    const rows = lines.map((line) => {
-      const i = line.indexOf(":");
-      if (i === -1) return "";
-      const k = line.slice(0, i).trim();
-      const v = line.slice(i + 1).trim();
-      return '<div><span class="k">' + escapeHtml(k) + '</span>' + escapeHtml(v) + '</div>';
-    });
-    return '<div class="frontmatter">' + rows.join("") + "</div>";
-  }
-
+  // ────────────────────────────────────────────────
+  // Markdown utilities
+  // ────────────────────────────────────────────────
+  marked.setOptions({ gfm: true, breaks: false, headerIds: true, mangle: false });
   function escapeHtml(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
-
-  function render(text) {
-    let fm = "";
-    let body = text;
+  function parseFrontmatter(text) {
     const m = text.match(/^---\n([\s\S]*?)\n---\n?/);
-    if (m) {
-      fm = m[1];
-      body = text.slice(m[0].length);
-    }
-    const html = (fm ? renderFrontmatter(fm) : "") + marked.parse(body);
-    docEl.innerHTML = html;
+    if (!m) return { fm: null, body: text };
+    const raw = m[1];
+    const obj = {};
+    raw.split("\n").forEach((line) => {
+      const i = line.indexOf(":");
+      if (i > 0) obj[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+    });
+    return { fm: obj, body: text.slice(m[0].length) };
+  }
+  function renderFrontmatter(fm) {
+    const rows = Object.entries(fm).map(([k, v]) =>
+      '<span class="k">' + escapeHtml(k) + '</span><span>' + escapeHtml(v) + '</span>'
+    );
+    return '<div class="frontmatter">' + rows.join("") + "</div>";
+  }
+  function renderMarkdown(text, opts = {}) {
+    const { fm, body } = parseFrontmatter(text);
+    const fmHtml = fm && opts.showFrontmatter !== false ? renderFrontmatter(fm) : "";
+    return { html: fmHtml + marked.parse(body), fm, body };
   }
 
+  // ────────────────────────────────────────────────
+  // Content cache (with live poll)
+  // ────────────────────────────────────────────────
+  const cache = new Map(); // file → { text, subscribers: Set<fn> }
+  async function fetchFile(file) {
+    const res = await fetch(file + "?t=" + Date.now(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.text();
+  }
+  function subscribe(file, onUpdate) {
+    if (!cache.has(file)) cache.set(file, { text: null, subs: new Set() });
+    const entry = cache.get(file);
+    entry.subs.add(onUpdate);
+    if (entry.text !== null) onUpdate(entry.text);
+    return () => entry.subs.delete(onUpdate);
+  }
+  async function pollAll() {
+    const files = [...cache.keys()];
+    let anyChanged = false;
+    for (const file of files) {
+      const entry = cache.get(file);
+      if (!entry || entry.subs.size === 0) continue;
+      try {
+        const text = await fetchFile(file);
+        if (text !== entry.text) {
+          entry.text = text;
+          entry.subs.forEach((fn) => fn(text));
+          anyChanged = true;
+        }
+      } catch (_) { /* ignore */ }
+    }
+    return anyChanged;
+  }
+
+  const statusEl = document.getElementById("status");
+  const statusText = document.getElementById("statusText");
   function setStatus(kind, label) {
-    statusEl.className = "status shown " + kind;
+    statusEl.className = "status " + kind;
     statusText.textContent = label;
   }
-
-  async function poll() {
+  async function pollLoop() {
     try {
-      const res = await fetch(MD_URL + "?t=" + Date.now(), { cache: "no-store" });
-      if (!res.ok) throw new Error("http " + res.status);
-      const text = await res.text();
-      if (text !== lastText) {
-        lastText = text;
-        render(text);
-        setStatus("live", "live · updated " + new Date().toLocaleTimeString());
-      } else {
-        setStatus("live", "live · " + new Date().toLocaleTimeString());
-      }
-    } catch (err) {
+      await pollAll();
+      setStatus("live", "live · " + new Date().toLocaleTimeString());
+    } catch (_) {
       setStatus("stale", "reconnecting…");
     } finally {
-      setTimeout(poll, POLL_MS);
+      setTimeout(pollLoop, POLL_MS);
     }
+  }
+
+  // ────────────────────────────────────────────────
+  // Router (hash-based)
+  // ────────────────────────────────────────────────
+  function parseHash() {
+    const h = window.location.hash.replace(/^#/, "");
+    if (!h || h === "/") return { view: "home" };
+    const parts = h.split("/").filter(Boolean);
+    if (parts[0] === "project" && parts[1]) {
+      return { view: "project", projectId: parts[1], section: parts[2] || null };
+    }
+    return { view: "home" };
+  }
+  function navigate(path) {
+    window.location.hash = path;
+  }
+
+  // ────────────────────────────────────────────────
+  // Rendering
+  // ────────────────────────────────────────────────
+  const mainEl = document.getElementById("main");
+  const crumbEl = document.getElementById("crumb");
+
+  function pillClass(p) {
+    return "pill " + p.toLowerCase().replace(/\s/g, "-");
+  }
+
+  function renderHome() {
+    crumbEl.innerHTML = '<span class="current">Ops Hub</span>';
+
+    let html = '<div class="portal">';
+    html += '<div class="portal-hero">';
+    html += '<span class="tag">Zee · Ops Hub</span>';
+    html += '<h1>What I\'m working on.</h1>';
+    html += '<p>Live documentation, problem definitions, JTBDs, and current status — all in one place. Updates ship within ~60s of me editing the underlying doc.</p>';
+    html += '</div>';
+
+    html += '<section>';
+    html += '<h2 class="section-title">Projects</h2>';
+    html += '<div class="projects-grid">';
+    PROJECTS.forEach((p) => {
+      const pillsHtml = p.pills.map((pl) => '<span class="' + pillClass(pl) + '">' + pl + '</span>').join("");
+      html += '<a class="project-card" href="#/project/' + p.id + '">';
+      html += '<div class="head"><h3>' + escapeHtml(p.name) + '</h3>' + pillsHtml + '</div>';
+      html += '<p class="lead">' + escapeHtml(p.lead) + '</p>';
+      html += '<div class="foot">' + p.sections.length + ' doc' + (p.sections.length === 1 ? "" : "s") + '</div>';
+      html += '</a>';
+    });
+    html += '</div></section>';
+
+    html += '<section>';
+    html += '<h2 class="section-title">Current work</h2>';
+    html += '<div class="kanban">';
+    PM_COLS.forEach((col) => {
+      html += '<div class="kanban-col ' + col.id + '" data-col="' + col.id + '">';
+      html += '<div class="col-head"><span class="col-title">' + col.label + '</span><span class="count" data-count="' + col.id + '">—</span></div>';
+      html += '<div class="tasks" data-tasks="' + col.id + '"><div class="loading">loading…</div></div>';
+      html += '</div>';
+    });
+    html += '</div></section>';
+
+    html += '</div>';
+    mainEl.innerHTML = html;
+
+    // Hydrate each PM column with live-polling content.
+    PM_COLS.forEach((col) => {
+      subscribe(col.file, (text) => {
+        const tasks = parseTasks(text);
+        const wrap = mainEl.querySelector('[data-tasks="' + col.id + '"]');
+        const countEl = mainEl.querySelector('[data-count="' + col.id + '"]');
+        if (!wrap) return;
+        if (!tasks.length) {
+          wrap.innerHTML = '<div class="loading" style="padding: 20px 0;">— empty —</div>';
+        } else {
+          wrap.innerHTML = tasks.map(taskHtml).join("");
+        }
+        if (countEl) countEl.textContent = tasks.length;
+      });
+    });
+  }
+
+  // Parse a PM file into an array of tasks. Each task is an H2-delimited
+  // block in the body; we extract the title, the bold "Project:" / "Started:"
+  // / "Shipped:" lines as metadata, and the remaining paragraphs as body.
+  function parseTasks(text) {
+    const { body } = parseFrontmatter(text);
+    const chunks = body.split(/^## /m).filter((c) => c.trim());
+    return chunks.map((chunk) => {
+      const lines = chunk.split("\n");
+      const title = lines.shift().trim();
+      const meta = {};
+      const bodyLines = [];
+      lines.forEach((line) => {
+        const m = line.match(/^\s*\*\*(\w+):\*\*\s*(.+)$/);
+        if (m) {
+          meta[m[1].toLowerCase()] = m[2].trim();
+        } else if (line.trim() === "---" || line.trim() === "") {
+          bodyLines.push(line);
+        } else {
+          bodyLines.push(line);
+        }
+      });
+      return {
+        title,
+        meta,
+        body: bodyLines.join("\n").replace(/^\s*---\s*$/m, "").trim(),
+      };
+    });
+  }
+
+  function taskHtml(task) {
+    const metaBits = [];
+    if (task.meta.project) metaBits.push('<span class="proj">' + escapeHtml(task.meta.project) + '</span>');
+    if (task.meta.started) metaBits.push('<span>Started ' + escapeHtml(task.meta.started) + '</span>');
+    if (task.meta.shipped) metaBits.push('<span>Shipped ' + escapeHtml(task.meta.shipped) + '</span>');
+    const metaHtml = metaBits.length ? '<div class="meta">' + metaBits.join("") + '</div>' : "";
+    const bodyHtml = task.body ? '<div class="body">' + marked.parse(task.body) + '</div>' : "";
+    return '<div class="task"><h4>' + escapeHtml(task.title) + '</h4>' + metaHtml + bodyHtml + '</div>';
+  }
+
+  function renderProject(projectId, sectionId) {
+    const p = PROJECTS.find((x) => x.id === projectId);
+    if (!p) { navigate("/"); return; }
+    const sec = sectionId ? p.sections.find((s) => s.id === sectionId) : p.sections[0];
+    if (!sec) { navigate("/"); return; }
+
+    crumbEl.innerHTML =
+      '<a href="#/">Ops Hub</a>' +
+      '<span class="sep">/</span>' +
+      '<span class="current">' + escapeHtml(p.name) + '</span>';
+
+    let html = '<div class="proj-view">';
+    html += '<div class="hero">';
+    html += '<span class="tag">Project</span>';
+    html += '<h1>' + escapeHtml(p.name) + '</h1>';
+    html += '<p>' + escapeHtml(p.lead) + '</p>';
+    html += '</div>';
+
+    if (p.sections.length > 1) {
+      html += '<div class="tabs" role="tablist">';
+      p.sections.forEach((s) => {
+        const active = s.id === sec.id;
+        html += '<button ' + (active ? 'class="active" ' : "") +
+          'data-go="#/project/' + p.id + '/' + s.id + '">' + escapeHtml(s.label) + '</button>';
+      });
+      html += '</div>';
+    }
+
+    html += '<article class="md-body" id="md-body"><div class="loading">loading…</div></article>';
+    html += '</div>';
+    mainEl.innerHTML = html;
+
+    mainEl.querySelectorAll("[data-go]").forEach((b) => {
+      b.addEventListener("click", () => { window.location.hash = b.dataset.go; });
+    });
+
+    const body = mainEl.querySelector("#md-body");
+    subscribe(sec.file, (text) => {
+      const { html } = renderMarkdown(text, { showFrontmatter: true });
+      body.innerHTML = html;
+    });
+  }
+
+  function render() {
+    const route = parseHash();
+    // Clear subscriptions from previous route by dropping all cache subs.
+    cache.forEach((entry) => { entry.subs.clear(); });
+    if (route.view === "home") renderHome();
+    else if (route.view === "project") renderProject(route.projectId, route.section);
+    else renderHome();
+  }
+
+  function startRouter() {
+    window.addEventListener("hashchange", render);
+    render();
+    pollLoop();
   }
 </script>
 </body>
